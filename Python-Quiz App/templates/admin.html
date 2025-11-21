@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz — Admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="container admin-card">
+    <h1>Admin Panel</h1>
+
+    <div id="adminArea">
+      <div class="card">
+        <label class="small">Question text</label>
+        <textarea id="qtext" placeholder="Write the question"></textarea>
+
+        <div class="form-row">
+          <input id="a0" placeholder="Option A" />
+          <input id="a1" placeholder="Option B" />
+        </div>
+        <div class="form-row">
+          <input id="a2" placeholder="Option C" />
+          <input id="a3" placeholder="Option D" />
+        </div>
+
+        <div class="form-row split">
+          <select id="correct">
+            <option value="">Select correct</option>
+            <option value="0">Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+          <input id="tag" placeholder="Tag (optional)"/>
+        </div>
+
+        <div class="form-row">
+          <button class="btn" id="saveQ">Save Question</button>
+          <button class="btn ghost" id="clearQ">Clear</button>
+          <button class="btn warn" id="delAll">Delete All Questions</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>Existing Questions</h3>
+        <div id="qList" class="q-list"></div>
+        <div style="margin-top:8px" class="form-row">
+          <button class="btn ghost" id="exportQs">Export Questions</button>
+          <input type="file" id="importFile" accept=".json" style="display:none"/>
+          <button class="btn ghost"
+                  onclick="document.getElementById('importFile').click()">Import Questions</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <a href="{{ url_for('home') }}" class="btn ghost">Back to Home</a>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+  <script>
+    (function adminInit(){
+      const pass = prompt("Enter admin password:");
+      if(pass !== 'admin123'){
+        alert('Wrong password.');
+        window.location.href = "{{ url_for('home') }}";
+        return;
+      }
+
+      refreshAdminList();
+
+      document.getElementById('saveQ').addEventListener('click', async () => {
+        const q = document.getElementById('qtext').value.trim();
+        const a0 = document.getElementById('a0').value.trim();
+        const a1 = document.getElementById('a1').value.trim();
+        const a2 = document.getElementById('a2').value.trim();
+        const a3 = document.getElementById('a3').value.trim();
+        const correct = document.getElementById('correct').value;
+        const tag = document.getElementById('tag').value.trim();
+        if(!q || !a0 || !a1 || !a2 || !a3 || correct === ""){
+          alert('Fill all fields and select correct option');
+          return;
+        }
+        try{
+          await apiSaveQuestion({ q, a: [a0,a1,a2,a3], correct: parseInt(correct,10), tag });
+          clearForm();
+          refreshAdminList();
+        }catch(e){
+          alert('Save failed: ' + e.message);
+        }
+      });
+
+      document.getElementById('clearQ').addEventListener('click', clearForm);
+      document.getElementById('delAll').addEventListener('click', async () => {
+        if(confirm('Delete all questions from server?')){
+          try{
+            await apiDeleteAllQuestions();
+            refreshAdminList();
+          }catch(e){
+            alert('Delete failed: ' + e.message);
+          }
+        }
+      });
+
+      document.getElementById('exportQs').addEventListener('click', exportQuestions);
+
+      document.getElementById('importFile').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if(!f) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try{
+            const arr = JSON.parse(reader.result);
+            if(!Array.isArray(arr)) throw new Error('Invalid format');
+            await apiReplaceAllQuestions(arr);
+            alert('Imported questions to server.');
+            refreshAdminList();
+          }catch(err){
+            alert('Import failed: ' + err.message);
+          }
+        };
+        reader.readAsText(f);
+      });
+    })();
+
+    async function refreshAdminList(){
+      const qlist = document.getElementById('qList');
+      qlist.innerHTML = 'Loading...';
+      try{
+        const qs = await apiGetQuestions();
+        qlist.innerHTML = '';
+        qs.forEach((item, i) => {
+          const row = document.createElement('div');
+          row.className = 'q-item';
+          row.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="font-weight:600">Q${i+1}</div>
+              <div style="display:flex;gap:6px">
+                <button class="btn warn" onclick="removeQuestion(${i})">Delete</button>
+              </div></div>
+            <div style="margin-top:6px">${escapeHtml(item.q)}</div>
+            <div class="small muted" style="margin-top:6px">
+              Options: ${escapeHtml((item.a || []).join(' | '))} — 
+              Correct: ${escapeHtml((item.a || [])[item.correct] || '')}
+            </div>`;
+          qlist.appendChild(row);
+        });
+        if(!qs.length){
+          qlist.innerHTML = '<div class="small muted">No questions on server.</div>';
+        }
+      }catch(e){
+        qlist.innerHTML = '<div class="small muted">Failed to load questions.</div>';
+      }
+    }
+
+    function clearForm(){
+      document.getElementById('qtext').value='';
+      document.getElementById('a0').value='';
+      document.getElementById('a1').value='';
+      document.getElementById('a2').value='';
+      document.getElementById('a3').value='';
+      document.getElementById('correct').value='';
+      document.getElementById('tag').value='';
+    }
+
+    async function removeQuestion(i){
+      if(!confirm('Delete this question?')) return;
+      try{
+        await apiDeleteQuestion(i);
+        refreshAdminList();
+      }catch(e){
+        alert('Delete failed: ' + e.message);
+      }
+    }
+  </script>
+</body>
+</html>

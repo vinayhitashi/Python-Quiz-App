@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Quiz App — Home</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+  <div class="home-card">
+    <h1 class="brand-title">Ultimate Quiz</h1>
+    <p class="subtitle">Practice • Timed Questions • Local Leaderboard</p>
+
+    <div class="input-group">
+      <input id="name" type="text" placeholder="Enter your name" class="modern-input"/>
+    </div>
+
+    <div class="dual-row">
+      <div class="field">
+        <label class="field-label">Questions</label>
+        <select id="qcount" class="modern-input">
+          <option value="auto">All (auto)</option>
+          <option value="3">3</option>
+          <option value="5">5</option>
+          <option value="10">10</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Time / Question</label>
+        <select id="timePerQ" class="modern-input">
+          <option value="10">10s</option>
+          <option value="15" selected>15s</option>
+          <option value="20">20s</option>
+          <option value="30">30s</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="startBtn" class="big-btn primary-btn">Start Quiz</button>
+      <button id="startShuffle" class="big-btn secondary-btn">Shuffle Mode</button>
+    </div>
+
+    <div class="link-row">
+      <a href="{{ url_for('admin_page') }}" class="link-btn">Admin Panel</a>
+      <a href="{{ url_for('result_page') }}" class="link-btn">Leaderboard</a>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+  <script>
+    const quizUrl = "{{ url_for('quiz_page') }}";
+
+    function startFromIndex(shuffle) {
+      const name = document.getElementById('name').value.trim() || 'Anonymous';
+      const qcount = document.getElementById('qcount').value;
+      const timePerQ = parseInt(document.getElementById('timePerQ').value, 10) || 15;
+
+      localStorage.setItem('quiz_session', JSON.stringify({ name, qcount, timePerQ, shuffle }));
+      location.href = quizUrl;
+    }
+
+    document.getElementById('startBtn')
+      .addEventListener('click', () => startFromIndex(false));
+    document.getElementById('startShuffle')
+      .addEventListener('click', () => startFromIndex(true));
+  </script>
+</body>
+</html>
